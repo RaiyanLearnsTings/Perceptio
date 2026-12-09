@@ -11,7 +11,6 @@ const css = ([r, g, b]) => `rgb(${r}, ${g}, ${b})`;
 export default {
   id: 'color',
   name: 'Color',
-  sense: 'Color perception',
   howTo: 'A color shows for three seconds, then disappears. Mix it back from memory with the red, green and blue sliders.',
 
   mount(root, { finish, sound }) {

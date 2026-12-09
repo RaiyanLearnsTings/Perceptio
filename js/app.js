@@ -60,46 +60,96 @@ const currentGame = () => GAMES[currentId()];
 // ------------------------------------------------------------
 // Menu
 // ------------------------------------------------------------
+// The five tests orbit a camera aperture that slowly opens and closes.
+// Distance and angle carry a ring: those two can track your hands.
+const C = 220;                       // center of the 440 x 440 diagram
+const ORBITS = [
+  { r: 104, period: 46, bodies: [[-40, 'size']] },
+  { r: 152, period: 74, bodies: [[70, 'color'], [235, 'time']] },
+  { r: 200, period: 118, bodies: [[160, 'distance', true], [-25, 'angle', true]] },
+];
+const APERTURE_R = 54;
+const BLADES = 6;
+
 function orbitDiagram() {
-  const orbit = (r, seconds, bodies) => {
-    const g = h('g', { class: 'spin', style: { animationDuration: `${seconds}s` } });
-    for (const [deg, label, hot] of bodies) {
-      const a = deg * Math.PI / 180;
-      const x = 200 + r * Math.cos(a), y = 200 + r * Math.sin(a);
-      g.append(h('circle', { class: `body${hot ? ' hot' : ''}`, cx: x, cy: y, r: hot ? 6 : 4.5 }));
-      g.append(h('text', {
-        class: 'counter', x, y: y - 12, 'text-anchor': 'middle',
-        style: { animationDuration: `${seconds}s` },
-      }, label));
+  const svg = h('svg', { class: 'orbits', viewBox: '0 0 440 440', 'aria-hidden': 'true' });
+  for (const { r } of ORBITS) svg.append(h('circle', { class: 'ring', cx: C, cy: C, r }));
+
+  // Aperture: violet light behind six overlapping blades
+  svg.append(h('circle', { class: 'aperture-light', cx: C, cy: C, r: APERTURE_R }));
+  const blades = Array.from({ length: BLADES }, () => h('path', { class: 'blade' }));
+  svg.append(...blades, h('circle', { class: 'aperture-rim', cx: C, cy: C, r: APERTURE_R }));
+
+  const bodies = [];
+  for (const orbit of ORBITS) {
+    for (const [deg, label, tracked] of orbit.bodies) {
+      const halo = tracked ? h('circle', { class: 'halo', r: 13 }) : null;
+      const dot = h('circle', { class: tracked ? 'body tracked' : 'body', r: 7 });
+      const text = h('text', { 'text-anchor': 'middle' }, label);
+      svg.append(...[halo, dot, text].filter(Boolean));
+      bodies.push({ orbit, deg, halo, dot, text });
     }
-    return g;
-  };
-  return h('svg', { class: 'orbits', viewBox: '0 0 400 400', 'aria-hidden': 'true' },
-    h('circle', { class: 'ring', cx: 200, cy: 200, r: 95 }),
-    h('circle', { class: 'ring dash', cx: 200, cy: 200, r: 135 }),
-    h('circle', { class: 'ring', cx: 200, cy: 200, r: 175 }),
-    h('path', { class: 'eye-outer', d: 'M 150 200 Q 200 158 250 200 Q 200 242 150 200 Z' }),
-    h('circle', { class: 'iris', cx: 200, cy: 200, r: 17 }),
-    h('circle', { class: 'pupil', cx: 200, cy: 200, r: 7 }),
-    orbit(95, 40, [[-40, 'size', true]]),
-    orbit(135, 70, [[60, 'color'], [240, 'time']]),
-    orbit(175, 110, [[150, 'distance'], [-20, 'angle', true]]),
-  );
+  }
+
+  const point = (r, a) => [C + r * Math.cos(a), C + r * Math.sin(a)];
+
+  function draw(t) {
+    // Opening breathes between small and wide; blades twist as it closes
+    const open = 0.5 + 0.5 * Math.sin(t * 0.5);
+    const inner = APERTURE_R * (0.18 + 0.42 * open);
+    const twist = (1 - open) * 0.55 + 0.2;
+    blades.forEach((blade, i) => {
+      const a1 = (i / BLADES) * Math.PI * 2 + t * 0.05;
+      const a2 = a1 + (Math.PI * 2) / BLADES;
+      const [ox1, oy1] = point(APERTURE_R, a1);
+      const [ox2, oy2] = point(APERTURE_R, a2);
+      const [ix1, iy1] = point(inner, a1 + twist);
+      const [ix2, iy2] = point(inner, a2 + twist);
+      blade.setAttribute('d',
+        `M ${ox1} ${oy1} A ${APERTURE_R} ${APERTURE_R} 0 0 1 ${ox2} ${oy2} L ${ix2} ${iy2} L ${ix1} ${iy1} Z`);
+    });
+
+    // Planets move along their orbits; labels stay upright under each one
+    for (const b of bodies) {
+      const a = b.deg * Math.PI / 180 + (t / b.orbit.period) * Math.PI * 2;
+      const [x, y] = point(b.orbit.r, a);
+      b.dot.setAttribute('cx', x); b.dot.setAttribute('cy', y);
+      if (b.halo) { b.halo.setAttribute('cx', x); b.halo.setAttribute('cy', y); }
+      b.text.setAttribute('x', x); b.text.setAttribute('y', y + (b.halo ? 34 : 28));
+    }
+  }
+
+  let raf = null;
+  if (reducedMotion()) {
+    draw(2);
+  } else {
+    const start = performance.now();
+    const frame = (now) => { draw((now - start) / 1000); raf = requestAnimationFrame(frame); };
+    raf = requestAnimationFrame(frame);
+  }
+  return { svg, stop: () => cancelAnimationFrame(raf) };
 }
 
 function menu() {
   state.order = [];
-  show((root) => root.append(h('div', { class: 'menu' },
-    h('div', { class: 'menu-copy' },
-      h('h1', {}, 'How accurate are your senses?'),
-      h('p', {}, 'Five short tests of how well you judge size, color, time, distance and angle. Two of them track your hands with your webcam.'),
-      button('Begin session', () => { sound.start(); startSession(); }),
-      h('p', { class: 'note' }, 'Takes about three minutes. No camera? You can play those two with a mouse or touch instead.'),
-    ),
-    orbitDiagram(),
-  )));
-  screenEl.querySelector('.btn').dataset.autofocus = '';
-  screenEl.querySelector('.btn').focus({ preventScroll: true });
+  show((root) => {
+    const diagram = orbitDiagram();
+    const begin = button('Start the tests', () => { sound.start(); startSession(); });
+    root.append(h('div', { class: 'menu' },
+      h('div', { class: 'menu-copy' },
+        h('h1', {}, 'How accurate are your senses?'),
+        h('p', {}, 'Five quick tests of how well you judge size, color, time, distance and angle. Each one is scored out of 100.'),
+        begin,
+      ),
+      h('figure', { class: 'orbit-figure' },
+        diagram.svg,
+        h('figcaption', {},
+          h('span', { class: 'key', 'aria-hidden': 'true' }),
+          'Distance and angle can follow your hands through your webcam, or you can play them with a mouse or touchscreen.'),
+      ),
+    ));
+    state.cleanup = diagram.stop;
+  });
 }
 
 // ------------------------------------------------------------
@@ -136,9 +186,7 @@ function intro() {
 
     const howTo = game.usesCamera && !canUseCamera ? game.pointerHowTo : game.howTo;
     root.append(h('div', { class: 'intro' },
-      h('p', { class: 'count' }, `Challenge ${state.index + 1} of ${state.order.length}`),
       h('h2', {}, game.name),
-      h('p', { class: 'sense' }, game.sense),
       h('p', {}, howTo),
       game.usesCamera && !canUseCamera
         ? h('p', { class: 'kbd-hint' }, 'Camera play needs a secure (https or localhost) page, so this one uses mouse or touch.')
@@ -214,7 +262,7 @@ function feedback(score, detail) {
     next.dataset.autofocus = '';
 
     root.append(h('div', { class: 'feedback' },
-      h('h2', {}, `${GAMES[id].name} complete`), big, compare, next));
+      h('h2', {}, GAMES[id].name), big, compare, next));
 
     // Count the score up, ticking as it climbs
     if (reducedMotion()) {
@@ -260,7 +308,7 @@ async function share(overall) {
   try {
     await navigator.clipboard.writeText(text);
     sound.click();
-    toast('Results copied. Paste them anywhere.');
+    toast('Copied your results');
   } catch {
     if (navigator.share) {
       try { await navigator.share({ text }); } catch { /* cancelled */ }

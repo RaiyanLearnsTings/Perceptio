@@ -10,8 +10,7 @@ const AUTO_STOP = 15;     // the timer stops itself after this long
 export default {
   id: 'timer',
   name: 'Timer',
-  sense: 'Time perception',
-  howTo: 'Start the timer, then stop it when you think the target time has passed. No clock is shown, and the moon drifts at an uneven speed, so don’t count on it.',
+  howTo: 'Start the timer, then stop it when you think the target time has passed. There’s no clock, and the moon speeds up and slows down on purpose.',
 
   mount(root, { finish, sound }) {
     const target = Math.round(rand(MIN_TARGET, MAX_TARGET) * 10) / 10;

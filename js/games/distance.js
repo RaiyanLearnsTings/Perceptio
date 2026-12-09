@@ -222,7 +222,6 @@ function mountPointer(root, { finish, sound }) {
 export default {
   id: 'distance',
   name: 'Distance',
-  sense: 'Distance perception',
   usesCamera: true,
   howTo: 'First, hold one open hand still so the camera can measure it. Then hold your two index fingertips apart by the number of hand lengths shown, and raise both middle fingers to lock in.',
   pointerHowTo: 'An upright rod is your unit of length. Drag the flat amber line until it’s the given multiple of the rod.',

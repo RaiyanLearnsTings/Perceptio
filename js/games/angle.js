@@ -212,7 +212,6 @@ function mountPointer(root, { finish, sound }) {
 export default {
   id: 'angle',
   name: 'Angle',
-  sense: 'Angle perception',
   usesCamera: true,
   howTo: 'Point both index fingers so the lines through them cross and form the angle shown. Raise both middle fingers to lock in.',
   pointerHowTo: 'One ray is fixed. Swing the amber ray around the corner until the angle between them matches the target.',

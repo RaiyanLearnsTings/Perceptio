@@ -61,7 +61,6 @@ function outlineDots(shape, cx, cy, r, spacing, phase) {
 export default {
   id: 'area',
   name: 'Area',
-  sense: 'Size perception',
   howTo: 'A shape appears with a dotted copy on top. Resize the copy until its area is the multiple you’re given. Drag outward to grow it, inward to shrink it.',
 
   mount(root, { finish, sound }) {
